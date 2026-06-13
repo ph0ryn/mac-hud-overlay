@@ -16,9 +16,9 @@ Quartz: Any = _Quartz
 EVENT_POLL_SECONDS = 0.001
 EVENT_PUMP_SECONDS = 0.05
 TEXT_ALIGNMENTS = {
-  "left": 0,
-  "right": 1,
-  "center": 2,
+  "left": AppKit.NSLeftTextAlignment,
+  "center": AppKit.NSCenterTextAlignment,
+  "right": AppKit.NSRightTextAlignment,
 }
 
 
