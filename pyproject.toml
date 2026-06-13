@@ -1,0 +1,64 @@
+[build-system]
+build-backend = "hatchling.build"
+requires = [ "hatchling" ]
+
+[project]
+name = "py-template"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.14"
+classifiers = [
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.14",
+]
+dependencies = []
+[project.scripts]
+py-template = "py_template.main:main"
+
+[dependency-groups]
+dev = [
+  "pre-commit>=4.6.0",
+  "pyproject-fmt>=2.24.0",
+  "ruff>=0.15.17",
+  "taskipy>=1.14.1",
+  "ty>=0.0.49",
+]
+
+[tool.hatch]
+[tool.hatch.build]
+targets.wheel.packages = [ "src/py_template" ]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+indent-width = 2
+[tool.ruff.format]
+indent-style = "space"
+quote-style = "double"
+line-ending = "lf"
+skip-magic-trailing-comma = false
+[tool.ruff.lint]
+select = [
+  "ANN", # flake8-annotations
+  "E",   # pycodestyle errors
+  "F",   # pyflakes
+  "I",   # import sort
+  "B",   # bugbear
+  "UP",  # pyupgrade
+  "SIM", # simplify
+  "RUF", # ruff-specific
+]
+ignore = [ "ANN401" ]
+
+[tool.pyproject-fmt]
+keep_full_version = true
+table_format = "long"
+
+[tool.taskipy]
+[tool.taskipy.tasks]
+init = "uv run pre-commit install -f"
+lint = "uv run ruff check ."
+format = "uv run ruff format ."
+typecheck = "uv run ty check"
+fix = "uv run task lint --fix --unsafe-fixes && uv run task format && uv run task typecheck"
