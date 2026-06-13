@@ -3,9 +3,9 @@ build-backend = "hatchling.build"
 requires = [ "hatchling" ]
 
 [project]
-name = "py-template"
+name = "mac-hud-overlay"
 version = "0.1.0"
-description = "Add your description here"
+description = "Simple click-through macOS HUD overlays from Python"
 readme = "README.md"
 requires-python = ">=3.14"
 classifiers = [
@@ -13,10 +13,8 @@ classifiers = [
   "Programming Language :: Python :: 3.14",
 ]
 dependencies = [
-    "pyobjc>=12.2",
+  "pyobjc>=12.2",
 ]
-[project.scripts]
-py-template = "py_template.main:main"
 
 [dependency-groups]
 dev = [
@@ -29,7 +27,7 @@ dev = [
 
 [tool.hatch]
 [tool.hatch.build]
-targets.wheel.packages = [ "src/py_template" ]
+targets.wheel.packages = [ "src/mac_hud_overlay" ]
 
 [tool.ruff]
 target-version = "py314"
