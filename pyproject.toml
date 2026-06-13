@@ -12,7 +12,9 @@ classifiers = [
   "Programming Language :: Python :: 3 :: Only",
   "Programming Language :: Python :: 3.14",
 ]
-dependencies = []
+dependencies = [
+    "pyobjc>=12.2",
+]
 [project.scripts]
 py-template = "py_template.main:main"
 
