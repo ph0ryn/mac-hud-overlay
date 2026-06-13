@@ -7,6 +7,7 @@ import AppKit as _AppKit
 import Quartz as _Quartz
 
 from mac_hud_overlay.colors import color_components
+from mac_hud_overlay.content import ContentContext, CustomView, HUDContent, Text, TextStyle
 from mac_hud_overlay.style import ColorValue, HUDStyle
 
 AppKit: Any = _AppKit
@@ -21,62 +22,70 @@ TEXT_ALIGNMENTS = {
 }
 
 
-def get_app() -> Any:
-  app = AppKit.NSApplication.sharedApplication()
-  app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
-  return app
+class AppKitBackend:
+  def get_app(self) -> Any:
+    app = AppKit.NSApplication.sharedApplication()
+    app.setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+    return app
+
+  def create_overlay_window(self, style: HUDStyle) -> Any:
+    screen_frame = AppKit.NSScreen.mainScreen().frame()
+    x = _position_x(screen_frame, style)
+    y = _position_y(screen_frame, style)
+
+    window = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
+      AppKit.NSMakeRect(x, y, style.width, style.height),
+      AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel,
+      AppKit.NSBackingStoreBuffered,
+      False,
+    )
+
+    window.setOpaque_(False)
+    window.setBackgroundColor_(AppKit.NSColor.clearColor())
+    window.setHasShadow_(style.has_shadow)
+    window.setLevel_(AppKit.NSStatusWindowLevel)
+    window.setIgnoresMouseEvents_(style.ignores_mouse_events)
+    window.setCollectionBehavior_(_collection_behavior(style))
+    _apply_surface_style(window.contentView(), style)
+    return window
+
+  def render_content(self, content: HUDContent, style: HUDStyle) -> Any:
+    if isinstance(content, Text):
+      return _render_text(content, style)
+    if isinstance(content, CustomView):
+      return content.factory(ContentContext(width=style.width, height=style.height))
+
+    raise TypeError(f"unsupported HUD content: {type(content).__name__}")
+
+  def pump_events(self, app: Any) -> None:
+    deadline = time.monotonic() + EVENT_PUMP_SECONDS
+    while time.monotonic() < deadline:
+      event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
+        AppKit.NSAnyEventMask,
+        AppKit.NSDate.dateWithTimeIntervalSinceNow_(EVENT_POLL_SECONDS),
+        AppKit.NSDefaultRunLoopMode,
+        True,
+      )
+      if event is not None:
+        app.sendEvent_(event)
+      app.updateWindows()
 
 
-def make_panel(style: HUDStyle) -> Any:
-  screen_frame = AppKit.NSScreen.mainScreen().frame()
-  x = _position_x(screen_frame, style)
-  y = _position_y(screen_frame, style)
-
-  panel = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(
-    AppKit.NSMakeRect(x, y, style.width, style.height),
-    AppKit.NSWindowStyleMaskBorderless | AppKit.NSWindowStyleMaskNonactivatingPanel,
-    AppKit.NSBackingStoreBuffered,
-    False,
-  )
-
-  panel.setOpaque_(False)
-  panel.setBackgroundColor_(AppKit.NSColor.clearColor())
-  panel.setHasShadow_(style.has_shadow)
-  panel.setLevel_(AppKit.NSStatusWindowLevel)
-  panel.setIgnoresMouseEvents_(style.ignores_mouse_events)
-  panel.setCollectionBehavior_(_collection_behavior(style))
-  _style_content_view(panel.contentView(), style)
-  return panel
-
-
-def make_label(message: str, style: HUDStyle) -> Any:
-  label = AppKit.NSTextField.labelWithString_(message)
-  label.setFrame_(
+def _render_text(content: Text, hud_style: HUDStyle) -> Any:
+  style = content.style
+  text_view = AppKit.NSTextField.labelWithString_(content.value)
+  text_view.setFrame_(
     AppKit.NSMakeRect(
       style.padding_x,
       style.padding_y,
-      max(style.width - style.padding_x * 2, 0),
-      max(style.height - style.padding_y * 2, 0),
+      max(hud_style.width - style.padding_x * 2, 0),
+      max(hud_style.height - style.padding_y * 2, 0),
     )
   )
-  label.setAlignment_(TEXT_ALIGNMENTS[style.text_alignment])
-  label.setFont_(_make_font(style))
-  label.setTextColor_(_make_color(style.text_color))
-  return label
-
-
-def pump_events(app: Any) -> None:
-  deadline = time.monotonic() + EVENT_PUMP_SECONDS
-  while time.monotonic() < deadline:
-    event = app.nextEventMatchingMask_untilDate_inMode_dequeue_(
-      AppKit.NSAnyEventMask,
-      AppKit.NSDate.dateWithTimeIntervalSinceNow_(EVENT_POLL_SECONDS),
-      AppKit.NSDefaultRunLoopMode,
-      True,
-    )
-    if event is not None:
-      app.sendEvent_(event)
-    app.updateWindows()
+  text_view.setAlignment_(TEXT_ALIGNMENTS[style.alignment])
+  text_view.setFont_(_make_font(style))
+  text_view.setTextColor_(_make_color(style.color))
+  return text_view
 
 
 def _position_x(screen_frame: Any, style: HUDStyle) -> float:
@@ -104,7 +113,7 @@ def _collection_behavior(style: HUDStyle) -> int:
   return behavior
 
 
-def _style_content_view(content_view: Any, style: HUDStyle) -> None:
+def _apply_surface_style(content_view: Any, style: HUDStyle) -> None:
   content_view.setWantsLayer_(True)
   layer = content_view.layer()
   layer.setBackgroundColor_(_make_cg_color(style.background_color, style.background_alpha))
@@ -112,7 +121,7 @@ def _style_content_view(content_view: Any, style: HUDStyle) -> None:
   layer.setMasksToBounds_(style.corner_radius > 0)
 
 
-def _make_font(style: HUDStyle) -> Any:
+def _make_font(style: TextStyle) -> Any:
   if style.font_name is not None:
     font = AppKit.NSFont.fontWithName_size_(style.font_name, style.font_size)
     if font is not None:
